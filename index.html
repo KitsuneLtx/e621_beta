@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>e621 Score Guessing Game</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&display=swap');
+
+        * { margin:0; padding:0; box-sizing:border-box; }
+        html, body { height:100%; overflow-x:hidden; background:#0a1421; color:#eee; }
+        body {
+            font-family: Arial, sans-serif;
+            text-align: center;
+            min-height: 100vh;
+            position: relative;
+            padding: 20px;
+            background-image: 
+                radial-gradient(circle at 15% 50%, rgba(0,255,255,0.06) 0%, transparent 25%),
+                radial-gradient(circle at 85% 30%, rgba(255,0,200,0.05) 0%, transparent 30%);
+        }
+        body::before {
+            content: "";
+            position: fixed; inset: 0;
+            background: linear-gradient(transparent, rgba(10,0,21,0.3)),
+                        repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,255,255,0.02) 2px, rgba(0,255,255,0.02) 4px);
+            pointer-events: none; z-index: -2; animation: scan 14s linear infinite;
+        }
+        @keyframes scan { 0% { transform:translateY(-100%); } 100% { transform:translateY(100%); } }
+
+        h1 { 
+            margin: 20px 0 15px; 
+            font-size: clamp(3.2rem, 8vw, 5.2rem);
+            font-family: 'Orbitron', sans-serif;
+            letter-spacing: 5px;
+            animation: titleShift 14s ease-in-out infinite;
+            text-shadow: 0 0 18px currentColor, 0 0 36px currentColor;
+        }
+        @keyframes titleShift {
+            0%, 100% { color: #00ccff; }
+            50%      { color: #ff00c8; }
+        }
+
+        #hud { font-size: 1.9em; margin: 10px 0 25px; }
+        #score { color: #4caf50; }
+        #coins { color: #ffd700; }
+
+        #high-score {
+            position: absolute; top: 20px; left: 20px; font-size: 1.4em; color: #ffcc00;
+            background: rgba(0,0,0,0.5); padding: 8px 16px; border-radius: 8px; z-index: 20;
+        }
+
+        #game-container { max-width: 1250px; margin: 0 auto; width: 100%; }
+
+        #game-area {
+            display: flex; justify-content: center; gap: 60px; margin: 20px auto;
+            width: 100%; flex-wrap: nowrap; overflow-x: auto; padding: 0 10px;
+        }
+
+        .card-container {
+            width: 520px; flex: 0 1 520px;
+            transition: all 0.4s ease;
+        }
+        .card-container:hover {
+            transform: translateY(-16px) scale(1.04);
+        }
+
+        .card {
+            width: 100%; background: #1a1a1a; border: 4px solid #444; border-radius: 20px;
+            overflow: hidden; cursor: pointer; transition: border-color 0.3s ease, box-shadow 0.3s ease;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.8); aspect-ratio: 3 / 4; display: flex; flex-direction: column;
+        }
+        .card:hover { border-color: #ffcc00; box-shadow: 0 12px 40px rgba(255,204,0,0.4); }
+
+        .card img {
+            width: 100%; height: 100%; object-fit: contain; background: #000; flex-grow: 1;
+        }
+
+        .score-overlay {
+            position: absolute; bottom: 0; left: 0; right: 0;
+            background: rgba(0,0,0,0.65); color: #ffcc00; font-size: 1.5em; font-weight: bold;
+            padding: 12px 0; text-align: center; pointer-events: none;
+            text-shadow: 0 0 6px rgba(0,0,0,0.9); opacity: 0; transition: opacity 0.4s ease;
+        }
+        .revealed .score-overlay { opacity: 1; }
+
+        .dimmed { opacity: 0.55; filter: grayscale(60%); }
+        .highlighted { box-shadow: 0 0 25px rgba(76,175,80,0.6); }
+
+        #message { font-size: 2.1em; margin: 15px 0 20px; min-height: 2.4em; }
+        #result-message { font-size: 1.8em; margin: 30px 0 40px; min-height: 60px; font-weight: bold; }
+
+        #controls-toggle {
+            background: rgba(255,204,0,0.15); border: 2px solid #ffcc00; border-radius: 12px;
+            color: #ffcc00; font-size: 1.3em; font-weight: bold; padding: 10px 28px;
+            cursor: pointer; margin: 40px auto 20px; width: fit-content;
+            transition: all 0.4s ease; user-select: none;
+        }
+        #controls-toggle:hover {
+            background: rgba(255,204,0,0.3); box-shadow: 0 0 20px rgba(255,204,0,0.5); transform: scale(1.05);
+        }
+
+        #controls-below {
+            max-width: 1100px; margin: 0 auto 80px; width: 100%;
+            display: flex; flex-direction: column; align-items: center; gap: 32px;
+            padding: 0 20px; transition: all 0.6s cubic-bezier(0.4,0,0.2,1);
+            max-height: 1400px; opacity: 1;
+        }
+        #controls-below.collapsed { max-height: 0; opacity: 0; overflow: hidden; margin: 0 auto 40px; }
+
+        #powerups { display: flex; flex-wrap: wrap; justify-content: center; gap: 24px; }
+
+        .powerup-btn {
+            width: 200px; height: 90px; font-size: 1.25em; font-weight: bold; color: white;
+            background: linear-gradient(135deg, #4a4a4a, #2a2a2a); border: 3px solid #777;
+            border-radius: 16px; cursor: pointer; transition: all 0.3s ease;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            text-align: center; padding: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.6);
+        }
+        .powerup-btn:hover:not(:disabled) {
+            transform: translateY(-4px) scale(1.05);
+            border-color: #ffcc00; box-shadow: 0 8px 25px rgba(255,204,0,0.4);
+        }
+        .powerup-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+        .powerup-btn .cost { font-size: 0.95em; color: #ffcc00; margin-top: 6px; }
+
+        #filters-below {
+            background: rgba(26,26,26,0.8); border: 2px solid #444; border-radius: 16px;
+            padding: 28px; width: 100%; max-width: 520px; display: flex;
+            flex-direction: column; gap: 24px;
+        }
+
+        #gender-switch, #resolution-toggle {
+            display: flex; background: #1a1a1a; border-radius: 20px;
+            border: 2px solid #444; overflow: hidden; width: 100%;
+        }
+        .gender-option, .res-option, #arts-history-btn {
+            flex: 1; padding: 12px; cursor: pointer; transition: background 0.3s, color 0.3s;
+            text-align: center; font-size: 1.1em; background: #1a1a1a; border: none;
+        }
+        .gender-option.active, .res-option.active { background: #ffcc00; color: #000; }
+
+        #arts-history-btn { background: #3a3a3a; color: #ffcc00; font-weight: bold; }
+        #arts-history-btn:hover { background: #5a5a5a; }
+
+        #tag-search { display: flex; flex-direction: column; gap: 16px; }
+        #tag-input { padding: 12px; border-radius: 8px; border: 1px solid #444; background: #2a2a2a; color: #eee; font-size: 1.1em; }
+        .tag-btn { padding: 12px; background: #4a4a4a; border: none; border-radius: 8px; color: #eee; cursor: pointer; font-size: 1.1em; }
+        .tag-btn:hover { background: #5a5a5a; }
+
+        #res-warning { font-size: 0.9em; color: #ffcc00; text-align: center; margin-top: 8px; opacity: 0.8; }
+
+        #footer-fixed {
+            position: fixed; bottom: 10px; right: 20px; font-size: 1.1em; color: #aaa;
+            z-index: 5; background: rgba(10,20,33,0.7); padding: 6px 14px; border-radius: 8px;
+        }
+
+        #loser-overlay {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.85); color: #ff4444;
+            font-size: 4em; font-weight: bold; display: flex; align-items: center;
+            justify-content: center; z-index: 9998; pointer-events: none; opacity: 0;
+            transition: opacity 0.6s ease; text-shadow: 0 0 15px #000;
+        }
+        #loser-overlay.active { opacity: 1; }
+
+        #arts-history-modal {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 9997;
+            display: none; align-items: center; justify-content: center;
+        }
+        #arts-history-content {
+            background: #1a1a1a; border: 3px solid #444; border-radius: 16px;
+            padding: 24px; max-width: 700px; width: 90%; max-height: 80vh;
+            overflow-y: auto; color: #eee; position: relative;
+        }
+        #arts-history-close { position: absolute; top: 12px; right: 16px; font-size: 1.8em; cursor: pointer; color: #ff4444; }
+        #arts-history-close:hover { color: #ff7777; }
+
+        /* Модалки никнейма и лидерборда */
+        #nickname-modal, #leaderboard-modal {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.92); z-index: 10000;
+            display: none; align-items: center; justify-content: center; padding: 30px; color: #eee;
+        }
+        .modal-content {
+            background: #1a1a1a; border: 3px solid #ffcc00; border-radius: 16px;
+            padding: 32px; max-width: 480px; width: 90%; text-align: center;
+        }
+        .modal-content h2 { color: #ffcc00; margin-bottom: 20px; }
+        .modal-content input {
+            width: 100%; padding: 14px; font-size: 1.3em; margin: 20px 0;
+            border-radius: 8px; border: 2px solid #444; background: #2a2a2a; color: #eee;
+        }
+        .modal-btn {
+            padding: 14px 40px; font-size: 1.3em; margin: 10px;
+            border: none; border-radius: 12px; cursor: pointer;
+        }
+        #save-nickname { background: #4caf50; color: white; }
+        #save-nickname:hover { background: #388e3c; }
+        #leaderboard-list {
+            list-style: none; padding: 0; margin: 20px 0; text-align: left;
+        }
+        #leaderboard-list li {
+            padding: 12px; border-bottom: 1px solid #444; font-size: 1.2em;
+        }
+        #leaderboard-list li strong { color: #ffcc00; }
+
+        #leaderboard-toggle {
+            position: absolute; top: 20px; right: 20px; background: rgba(0,0,0,0.5);
+            color: #ffcc00; padding: 10px 18px; border: 2px solid #ffcc00;
+            border-radius: 8px; cursor: pointer; font-size: 1.1em; z-index: 25;
+        }
+        #leaderboard-toggle:hover { background: #ffcc00; color: #000; }
+
+        @media (max-width: 1100px) {
+            #game-area { gap: 20px; }
+            .card-container { width: 48%; min-width: 160px; flex: 1 1 45%; }
+        }
+        @media (max-width: 500px) {
+            .card-container { width: 46%; min-width: 140px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="age-warning">
+        <h2>18+ WARNING</h2>
+        <p>This website contains explicit adult content.<br>By continuing you confirm that you are at least 18 years old</p>
+        <button id="confirm-18" class="age-btn">I'm older than 18</button>
+        <button id="exit-under18" class="age-btn">I'm under 18</button>
+    </div>
+
+    <div id="high-score">Highest Score: 0</div>
+
+    <div id="game-container">
+        <main>
+            <h1>e621 Score Guessing Game</h1>
+            <div id="hud">
+                <span id="score">Score: 0</span>
+                <span style="margin: 0 25px;">•</span>
+                <span id="coins">Coins: 0</span>
+            </div>
+            <div id="message">Which one has the higher score? Click to guess!</div>
+            <div id="game-area"></div>
+
+            <div id="controls-toggle">Hide Controls ↑</div>
+
+            <div id="controls-below">
+                <div id="powerups">
+                    <button class="powerup-btn" id="powerup-reveal-one" disabled>Reveal 1<br><span class="cost">5 🪙</span></button>
+                    <button class="powerup-btn" id="powerup-reveal-both" disabled>Reveal Both<br><span class="cost">10 🪙</span></button>
+                </div>
+                <div id="filters-below">
+                    <div id="gender-switch">
+                        <span class="gender-option" data-gender="F">♀</span>
+                        <span class="gender-option" data-gender="ALL">ALL</span>
+                        <span class="gender-option" data-gender="M">♂</span>
+                    </div>
+                    <div id="tag-search">
+                        <input id="tag-input" type="text" placeholder="Enter e621 tag">
+                        <div style="display: flex; gap: 12px; width: 100%;">
+                            <button id="apply-tag" class="tag-btn" style="flex:1;">Apply</button>
+                            <button id="clear-tag" class="tag-btn" style="flex:1;">Clear</button>
+                        </div>
+                        <div id="resolution-toggle">
+                            <span class="res-option active" data-res="low">Low res</span>
+                            <span class="res-option" data-res="high">High res</span>
+                        </div>
+                        <button id="arts-history-btn">Arts History</button>
+                        <div id="res-warning" style="display: none;">
+                            High res uses full-size images — slower loading & more data usage
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="result-message"></div>
+        </main>
+    </div>
+
+    <div id="footer-fixed">
+        Developed by <span id="kitsune-trigger" style="color:#ffcc00; cursor:pointer; font-weight:bold;">Kitsune</span>
+    </div>
+
+    <button id="leaderboard-toggle">Leaderboard</button>
+
+    <div id="nickname-modal">
+        <div class="modal-content">
+            <h2>Введите ник для лидерборда</h2>
+            <p>Это позволит сохранить ваш рекорд в онлайн-таблице</p>
+            <input type="text" id="nickname-input" placeholder="Ваш ник..." maxlength="20">
+            <button id="save-nickname" class="modal-btn">Сохранить</button>
+            <button id="skip-nickname" class="modal-btn" style="background:#666;">Позже</button>
+        </div>
+    </div>
+
+    <div id="leaderboard-modal">
+        <div class="modal-content">
+            <h2>Топ игроков</h2>
+            <ul id="leaderboard-list"></ul>
+            <button id="close-leaderboard" class="modal-btn" style="background:#dc3545;">Закрыть</button>
+        </div>
+    </div>
+
+    <div id="loser-overlay"></div>
+
+    <div id="arts-history-modal">
+        <div id="arts-history-content">
+            <span id="arts-history-close">×</span>
+            <h2 style="margin-bottom: 16px;">Previous Arts</h2>
+            <div id="history-list"></div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE_URL = 'http://player-score.brolks.ru/api/account';
+
+        // ──────────────────────────────────────────────
+        // Оригинальная логика игры (полностью без изменений)
+        // ──────────────────────────────────────────────
+        const API_BASE = 'https://e621.net/posts.json';
+        const TAG_API_BASE = 'https://e621.net/tags.json';
+        const USER_AGENT = 'ScoreGuessGame/1.0 (by Kitsune on e621)';
+        const MIN_SCORE = 200;
+        const MIN_SCORE_DIFFERENCE = 100;
+        const INITIAL_FETCH = 12;
+        const PREFETCH_COUNT = 6;
+        const REVEAL_PAUSE_MS = 2500;
+        const MAX_PAIR_ATTEMPTS = 30;
+        const STORAGE_KEY_COINS = 'e621-guess-game-coins';
+        const STORAGE_KEY_HIGH_SCORE = 'e621-guess-game-high-score';
+        const STORAGE_KEY_AGE_CONFIRMED = 'e621-age-confirmed';
+        const STORAGE_KEY_SEEN_INSTRUCTION = 'e621-guess-game-seen-instruction';
+        const STORAGE_KEY_RESOLUTION = 'e621-guess-game-resolution';
+
+        const loserPhrasesWrong = ["Wrong, loser~","Nice try, idiot","Lmao get rekt","Skill issue detected","Cope harder","You are actually hopeless","Even bots do better than you","Bro is allergic to winning","Ratio + L + touch grass","I expected more... disappointment"];
+        const loserPhrasesRobbed = ["You selected correctly but I decided that you don't deserve to score. Try again, nerd","Correct... but no. Git gud.","Wow you got it... and I still took it away. Cry about it.","Nice guess. Shame I hate you.","Point denied. Skill issue.","You thought you won? Cute.","Correct answer, incorrect life choices.","I changed my mind. You're still trash.","Technically right, spiritually robbed.","Good job! ...jk no points for you"];
+
+        const ageWarning = document.getElementById('age-warning');
+        const gameContainer = document.getElementById('game-container');
+        const confirm18 = document.getElementById('confirm-18');
+        const exitUnder18 = document.getElementById('exit-under18');
+        const loserOverlay = document.getElementById('loser-overlay');
+        const kitsuneTrigger = document.getElementById('kitsune-trigger');
+        const artsHistoryBtn = document.getElementById('arts-history-btn');
+        const artsHistoryModal = document.getElementById('arts-history-modal');
+        const artsHistoryClose = document.getElementById('arts-history-close');
+        const historyList = document.getElementById('history-list');
+
+        let isLoserMode = false;
+        let artsHistory = [];
+        let score = 0;
+        let coins = parseInt(localStorage.getItem(STORAGE_KEY_COINS)) || 0;
+        let highScore = parseInt(localStorage.getItem(STORAGE_KEY_HIGH_SCORE)) || 0;
+        let currentStreak = 0;
+        let currentPair = [];
+        let postCache = [];
+        let isLoadingNext = false;
+        let hasChosen = false;
+        let genderTag = '';
+        let userTag = '';
+        let currentGender = 'ALL';
+        let useHighRes = localStorage.getItem(STORAGE_KEY_RESOLUTION) === 'high';
+
+        const scoreEl = document.getElementById('score');
+        const coinsEl = document.getElementById('coins');
+        const highScoreEl = document.getElementById('high-score');
+        const messageEl = document.getElementById('message');
+        const resultMessageEl = document.getElementById('result-message');
+        const gameArea = document.getElementById('game-area');
+        const puRevealOne = document.getElementById('powerup-reveal-one');
+        const puRevealBoth = document.getElementById('powerup-reveal-both');
+        const genderOptions = document.querySelectorAll('.gender-option');
+        const tagInput = document.getElementById('tag-input');
+        const applyTagBtn = document.getElementById('apply-tag');
+        const clearTagBtn = document.getElementById('clear-tag');
+        const resOptions = document.querySelectorAll('.res-option');
+        const resWarning = document.getElementById('res-warning');
+        const hasSeenInstruction = localStorage.getItem(STORAGE_KEY_SEEN_INSTRUCTION) === 'true';
+
+        if (useHighRes) {
+            resOptions.forEach(o => o.classList.remove('active'));
+            document.querySelector('.res-option[data-res="high"]').classList.add('active');
+            resWarning.style.display = 'block';
+        }
+
+        function saveData() {
+            localStorage.setItem(STORAGE_KEY_COINS, coins);
+            localStorage.setItem(STORAGE_KEY_HIGH_SCORE, highScore);
+            localStorage.setItem(STORAGE_KEY_RESOLUTION, useHighRes ? 'high' : 'low');
+        }
+        function updateUI() {
+            scoreEl.textContent = `Score: ${score}`;
+            coinsEl.textContent = `Coins: ${coins}`;
+            highScoreEl.textContent = `Highest Score: ${highScore}`;
+            puRevealOne.disabled = coins < 5;
+            puRevealBoth.disabled = coins < 10;
+            saveData();
+        }
+        function showLoserMessage(isRobbed = false) {
+            const phrases = isRobbed ? loserPhrasesRobbed : loserPhrasesWrong;
+            const msg = phrases[Math.floor(Math.random() * phrases.length)];
+            loserOverlay.textContent = msg;
+            loserOverlay.classList.add('active');
+            setTimeout(() => loserOverlay.classList.remove('active'), 2200);
+        }
+        function checkHighScore() {
+            if (score > highScore) {
+                highScore = score;
+                updateUI();
+                submitHighScore();
+            }
+        }
+
+        // ──────────────────────────────────────────────
+        // ЛИДЕРБОРД + НИКНЕЙМ (новая часть)
+        // ──────────────────────────────────────────────
+        let playerNickname = localStorage.getItem('playerNickname') || null;
+
+        const nicknameModal = document.getElementById('nickname-modal');
+        const leaderboardModal = document.getElementById('leaderboard-modal');
+        const leaderboardToggle = document.getElementById('leaderboard-toggle');
+
+        if (localStorage.getItem(STORAGE_KEY_AGE_CONFIRMED) === 'true' && !playerNickname) {
+            nicknameModal.style.display = 'flex';
+        }
+
+        document.getElementById('save-nickname').onclick = async () => {
+            const nick = document.getElementById('nickname-input').value.trim();
+            if (nick.length < 3 || nick.length > 20) return alert('Ник от 3 до 20 символов');
+
+            try {
+                const res = await fetch(`${API_BASE_URL}/create`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        username: nick,
+                        password: 'auto_' + Date.now(),
+                        currency: 'SCORE',
+                        status: 1,
+                        custom: { highScore: 0 }
+                    })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    playerNickname = nick;
+                    localStorage.setItem('playerNickname', nick);
+                    nicknameModal.style.display = 'none';
+                    alert('Ник зарегистрирован!');
+                } else {
+                    alert('Этот ник уже занят или ошибка сервера');
+                }
+            } catch(e) { alert('Ошибка соединения'); }
+        };
+
+        document.getElementById('skip-nickname').onclick = () => nicknameModal.style.display = 'none';
+
+        async function submitHighScore() {
+            if (!playerNickname) return;
+            try {
+                await fetch(`${API_BASE_URL}/update/${encodeURIComponent(playerNickname)}`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ custom: { highScore: highScore } })
+                });
+            } catch(e) {}
+        }
+
+        leaderboardToggle.onclick = async () => {
+            try {
+                const res = await fetch(`${API_BASE_URL}?limit=100&offset=0`);
+                const data = await res.json();
+                if (!data.success) return alert('Не удалось загрузить лидерборд');
+
+                const players = data.data
+                    .filter(p => p.custom && typeof p.custom.highScore === 'number')
+                    .sort((a,b) => b.custom.highScore - a.custom.highScore)
+                    .slice(0, 50);
+
+                const list = document.getElementById('leaderboard-list');
+                list.innerHTML = players.length ? '' : '<li>Пока никто не играл :(</li>';
+
+                players.forEach((p,i) => {
+                    const li = document.createElement('li');
+                    li.innerHTML = `<strong>#${i+1}</strong> ${p.username} — ${p.custom.highScore} очков`;
+                    if (p.username === playerNickname) li.style.color = '#ffcc00';
+                    list.appendChild(li);
+                });
+
+                leaderboardModal.style.display = 'flex';
+            } catch(e) { alert('Ошибка загрузки'); }
+        };
+
+        document.getElementById('close-leaderboard').onclick = () => leaderboardModal.style.display = 'none';
+        leaderboardModal.onclick = e => { if (e.target === leaderboardModal) leaderboardModal.style.display = 'none'; };
+
+        // ──────────────────────────────────────────────
+        // ОСТАЛЬНАЯ ОРИГИНАЛЬНАЯ ЛОГИКА (fetch, cards, guess и т.д.)
+        // ──────────────────────────────────────────────
+        if (localStorage.getItem(STORAGE_KEY_AGE_CONFIRMED) === 'true') {
+            ageWarning.style.display = 'none';
+            gameContainer.style.display = 'block';
+            startGame();
+        } else {
+            gameContainer.style.display = 'none';
+        }
+
+        confirm18.addEventListener('click', () => {
+            localStorage.setItem(STORAGE_KEY_AGE_CONFIRMED, 'true');
+            ageWarning.style.display = 'none';
+            gameContainer.style.display = 'block';
+            startGame();
+        });
+        exitUnder18.addEventListener('click', () => window.close());
+
+        kitsuneTrigger.addEventListener('click', () => {
+            isLoserMode = true;
+            kitsuneTrigger.style.color = '#ff4444';
+            kitsuneTrigger.style.textDecoration = 'underline';
+        });
+
+        artsHistoryBtn.addEventListener('click', () => {
+            renderHistory();
+            artsHistoryModal.style.display = 'flex';
+        });
+        artsHistoryModal.addEventListener('click', e => { if (e.target === artsHistoryModal) artsHistoryModal.style.display = 'none'; });
+        artsHistoryClose.addEventListener('click', () => artsHistoryModal.style.display = 'none');
+
+        function renderHistory() {
+            historyList.innerHTML = '';
+            if (artsHistory.length === 0) {
+                historyList.innerHTML = '<p style="color:#aaa;">No arts viewed yet.</p>';
+                return;
+            }
+            [...artsHistory].reverse().forEach((pair, i) => {
+                const entry = document.createElement('div');
+                entry.style.marginBottom = '16px';
+                entry.innerHTML = `<strong>Round ${artsHistory.length - i}</strong>`;
+                const links = document.createElement('div');
+                links.style.display = 'flex'; links.style.gap = '16px'; links.style.marginTop = '8px';
+                const left = document.createElement('a');
+                left.href = `https://e621.net/posts/${pair.left}`; left.target = '_blank';
+                left.style.color = '#ffcc00'; left.textContent = `Post #${pair.left} (left)`;
+                const right = document.createElement('a');
+                right.href = `https://e621.net/posts/${pair.right}`; right.target = '_blank';
+                right.style.color = '#ffcc00'; right.textContent = `Post #${pair.right} (right)`;
+                links.append(left, right);
+                entry.appendChild(links);
+                historyList.appendChild(entry);
+            });
+        }
+
+        // Остальные функции (fetchPosts, createCard, handleGuess и т.д.) — полностью оригинальные
+        async function fetchPosts(count = PREFETCH_COUNT) {
+            const tags = `score:>${MIN_SCORE} order:random ${genderTag} ${userTag}`.trim();
+            const url = `${API_BASE}?limit=${count}&tags=${encodeURIComponent(tags)}`;
+            try {
+                const res = await fetch(url, { headers: { 'User-Agent': USER_AGENT } });
+                if (!res.ok) throw new Error(`API error: ${res.status}`);
+                const data = await res.json();
+                let posts = data.posts || [];
+                posts = posts.filter(post => {
+                    const ext = post.file?.ext?.toLowerCase() || '';
+                    const rating = post.rating?.toLowerCase() || '';
+                    return ['jpg','jpeg','png'].includes(ext) &&
+                           post.preview?.url && post.file?.url &&
+                           post.score?.total >= MIN_SCORE && rating !== 's';
+                });
+                return posts;
+            } catch (err) {
+                console.error(err);
+                messageEl.textContent = `Error fetching: ${err.message}`;
+                return [];
+            }
+        }
+
+        async function prefetchMore() {
+            if (postCache.length < 10 && !isLoadingNext) {
+                isLoadingNext = true;
+                const newPosts = await fetchPosts(PREFETCH_COUNT);
+                postCache.push(...newPosts);
+                isLoadingNext = false;
+            }
+        }
+
+        async function getNextPair() {
+            let attempts = 0;
+            while (attempts < MAX_PAIR_ATTEMPTS) {
+                attempts++;
+                while (postCache.length < 2) {
+                    messageEl.textContent = 'Loading more images...';
+                    await prefetchMore();
+                    if (postCache.length === 0) return [];
+                }
+                let a = postCache.shift();
+                let b = postCache.shift();
+                while (a?.id === b?.id && postCache.length >= 1) b = postCache.shift();
+                if (!a || !b) continue;
+                const diff = Math.abs(a.score.total - b.score.total);
+                if (diff >= MIN_SCORE_DIFFERENCE) {
+                    prefetchMore();
+                    return [a, b];
+                }
+            }
+            messageEl.textContent = 'Could not find a pair with sufficient score difference...';
+            return [];
+        }
+
+        function getImageUrl(post) {
+            return useHighRes ? (post.file?.url || post.preview?.url || '') : (post.preview?.url || '');
+        }
+
+        function createCard(post, index) {
+            const div = document.createElement('div');
+            div.className = 'card';
+            div.dataset.index = index;
+            const img = document.createElement('img');
+            img.src = getImageUrl(post);
+            img.alt = `Post ${post.id}`;
+            img.loading = 'lazy';
+            const scoreOverlay = document.createElement('div');
+            scoreOverlay.className = 'score-overlay';
+            scoreOverlay.textContent = `Score: ${post.score.total}`;
+            div.appendChild(img);
+            div.appendChild(scoreOverlay);
+            div.addEventListener('click', () => handleGuess(index));
+            return div;
+        }
+
+        function showPair(pair) {
+            gameArea.innerHTML = '';
+            currentPair = pair;
+            pair.forEach((post, i) => {
+                const container = document.createElement('div');
+                container.className = 'card-container';
+                container.appendChild(createCard(post, i));
+                gameArea.appendChild(container);
+            });
+            if (!hasSeenInstruction && !hasChosen) {
+                messageEl.textContent = 'Which one has the higher score? Click to guess!';
+            } else {
+                messageEl.textContent = '';
+            }
+            resultMessageEl.textContent = '';
+        }
+
+        function revealScore(index) {
+            const container = gameArea.children[index];
+            if (!container) return;
+            const card = container.querySelector('.card');
+            card.classList.add('revealed');
+        }
+
+        function handleGuess(clickedIndex) {
+            if (currentPair.length !== 2) return;
+            if (!hasChosen) {
+                hasChosen = true;
+                if (!hasSeenInstruction) localStorage.setItem(STORAGE_KEY_SEEN_INSTRUCTION, 'true');
+            }
+            const [leftPost, rightPost] = currentPair;
+            artsHistory.push({ left: leftPost.id, right: rightPost.id });
+
+            const higherIndex = leftPost.score.total > rightPost.score.total ? 0 : 1;
+            const won = clickedIndex === higherIndex;
+
+            if (won) {
+                if (isLoserMode && Math.random() < 0.5) {
+                    showLoserMessage(true);
+                    resultMessageEl.textContent = "Point stolen lol";
+                    resultMessageEl.style.color = '#ff4444';
+                } else {
+                    score += 1;
+                    currentStreak += 1;
+                    resultMessageEl.textContent = 'Correct! +1 point';
+                    resultMessageEl.style.color = '#4caf50';
+                    checkHighScore();
+                }
+            } else {
+                coins += currentStreak;
+                resultMessageEl.innerHTML = `Wrong! Score reset<br>+${currentStreak} coins awarded`;
+                resultMessageEl.style.color = '#f44336';
+                currentStreak = 0;
+                score = 0;
+                if (isLoserMode) showLoserMessage(false);
+            }
+
+            updateUI();
+            revealScore(0);
+            revealScore(1);
+
+            const higherCard = gameArea.children[higherIndex].querySelector('.card');
+            const lowerCard = gameArea.children[1 - higherIndex].querySelector('.card');
+            higherCard.classList.add('highlighted');
+            lowerCard.classList.add('dimmed');
+
+            setTimeout(async () => {
+                higherCard.classList.remove('highlighted');
+                lowerCard.classList.remove('dimmed');
+                resultMessageEl.textContent = '';
+                await loadNextPair();
+            }, REVEAL_PAUSE_MS);
+        }
+
+        puRevealOne.onclick = () => {
+            if (coins < 5 || currentPair.length !== 2) return;
+            coins -= 5; updateUI();
+            revealScore(Math.random() < 0.5 ? 0 : 1);
+            resultMessageEl.textContent = 'Revealed one score';
+            resultMessageEl.style.color = '#ffcc00';
+        };
+
+        puRevealBoth.onclick = () => {
+            if (coins < 10 || currentPair.length !== 2) return;
+            coins -= 10; updateUI();
+            revealScore(0); revealScore(1);
+            resultMessageEl.textContent = 'Revealed both scores';
+            resultMessageEl.style.color = '#ffcc00';
+        };
+
+        function updateGenderTag() {
+            if (currentGender === 'ALL') genderTag = '';
+            else if (currentGender === 'M') genderTag = '-female -intersex';
+            else if (currentGender === 'F') genderTag = '-male -intersex';
+        }
+
+        genderOptions.forEach(opt => {
+            opt.addEventListener('click', () => {
+                currentGender = opt.dataset.gender;
+                genderOptions.forEach(o => o.classList.remove('active'));
+                opt.classList.add('active');
+                updateGenderTag();
+                reloadGame();
+            });
+        });
+        document.querySelector('.gender-option[data-gender="ALL"]').classList.add('active');
+
+        resOptions.forEach(opt => {
+            opt.addEventListener('click', () => {
+                resOptions.forEach(o => o.classList.remove('active'));
+                opt.classList.add('active');
+                useHighRes = opt.dataset.res === 'high';
+                resWarning.style.display = useHighRes ? 'block' : 'none';
+                reloadGame();
+            });
+        });
+
+        applyTagBtn.addEventListener('click', applyUserTag);
+        clearTagBtn.addEventListener('click', () => {
+            userTag = ''; tagInput.value = ''; reloadGame();
+        });
+
+        async function applyUserTag() {
+            const tag = tagInput.value.trim();
+            if (!tag) { userTag = ''; reloadGame(); return; }
+            try {
+                const res = await fetch(`${TAG_API_BASE}?search[name_matches]=${encodeURIComponent(tag)}`, { headers: { 'User-Agent': USER_AGENT } });
+                if (!res.ok) throw new Error();
+                const data = await res.json();
+                if (data.length === 0 || data[0].post_count < 320) {
+                    resultMessageEl.textContent = data.length === 0 ? 'Tag not found' : 'Error: less than 320 posts';
+                    resultMessageEl.style.color = '#f44336';
+                    return;
+                }
+                userTag = tag;
+                reloadGame();
+            } catch {
+                resultMessageEl.textContent = 'Tag lookup failed';
+                resultMessageEl.style.color = '#f44336';
+            }
+        }
+
+        async function loadNextPair() {
+            resultMessageEl.textContent = '';
+            const nextPair = await getNextPair();
+            if (nextPair.length === 2) {
+                if (Math.random() < 0.5) nextPair.reverse();
+                showPair(nextPair);
+            } else {
+                resultMessageEl.innerHTML = 'No more suitable images available<br>Refresh to play again';
+                gameArea.innerHTML = '<div style="color:#aaa;">No images left</div>';
+            }
+        }
+
+        async function reloadGame() {
+            postCache = [];
+            currentPair = [];
+            hasChosen = false;
+            messageEl.textContent = 'Fetching initial images...';
+            gameArea.innerHTML = `
+                <div class="card-container"><div class="card"><div style="padding:40px;color:#888;">Loading...</div></div></div>
+                <div class="card-container"><div class="card"><div style="padding:40px;color:#888;">Loading...</div></div></div>
+            `;
+            const initialPosts = await fetchPosts(INITIAL_FETCH);
+            postCache.push(...initialPosts);
+            await loadNextPair();
+            prefetchMore();
+        }
+
+        async function startGame() {
+            score = 0;
+            currentStreak = 0;
+            hasChosen = false;
+            messageEl.style.display = 'block';
+            resultMessageEl.textContent = '';
+            updateUI();
+            await reloadGame();
+        }
+
+        // Controls toggle
+        const controlsToggle = document.getElementById('controls-toggle');
+        const controlsBelow = document.getElementById('controls-below');
+        controlsToggle.addEventListener('click', () => {
+            controlsBelow.classList.toggle('collapsed');
+            controlsToggle.textContent = controlsBelow.classList.contains('collapsed') ? 'Show Controls ↓' : 'Hide Controls ↑';
+        });
+
+        document.addEventListener('DOMContentLoaded', () => {
+            highScoreEl.textContent = `Highest Score: ${highScore}`;
+        });
+    </script>
+</body>
+</html>
